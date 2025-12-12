@@ -1,0 +1,113 @@
+import pandas as pd
+import numpy as np
+
+print("===== CÁLCULO DE CONVENIENCIA DE INSTALAR PANELES SOLARES =====")
+print("Ingrese la información solicitada.\n")
+
+#---------------------------------------------
+# 1) ENTRADAS DEL USUARIO
+#---------------------------------------------
+
+consumo = float(input("Ingrese su consumo mensual en kWh: "))
+
+num_paneles = int(input("Ingrese la cantidad de paneles a instalar: "))
+
+area_panel = float(input("Área de un panel en m² (ej: 1.7): "))
+
+eficiencia = float(input("Eficiencia del panel (ej: 0.18 para 18%): "))
+
+perdidas = float(input("Pérdidas del sistema (ej: 0.15 para 15%): "))
+
+print("\nAhora ingrese los datos de radiación mensual (kWh/m²/día).")
+print("Los 3 valores se encuentran en la página del Explorador Solar.\n")
+
+meses = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"]
+dias_mes = [31,28,31,30,31,30,31,31,30,31,30,31]
+
+directa = []
+difusa = []
+reflejada = []
+
+for m in meses:
+    print(f"\n--- {m} ---")
+    directa.append(float(input("Directa en plano inclinado: ")))
+    difusa.append(float(input("Difusa en plano inclinado: ")))
+    reflejada.append(float(input("Reflejada del suelo: ")))
+
+#---------------------------------------------
+# 2) PROCESAMIENTO (INTEGRALES)
+#---------------------------------------------
+
+df = pd.DataFrame({
+    "Mes": meses,
+    "Dias": dias_mes,
+    "Directa_incl": directa,
+    "Difusa_incl": difusa,
+    "Reflejada": reflejada
+})
+
+# GTI = suma de componentes (kWh/m²/día)
+df["GTI_diario"] = df["Directa_incl"] + df["Difusa_incl"] + df["Reflejada"]
+
+# Energía mensual por m² (integral ≈ suma diaria)
+df["Energia_mensual_m2"] = df["GTI_diario"] * df["Dias"]
+
+# Energía generada por los paneles
+area_total = area_panel * num_paneles
+df["Generacion_mensual"] = df["Energia_mensual_m2"] * area_total * eficiencia * (1 - perdidas)
+
+# Energía total anual
+energia_anual = df["Generacion_mensual"].sum()
+
+#---------------------------------------------
+# 3) ANÁLISIS DE CONVENIENCIA
+#---------------------------------------------
+
+# Generación en el mes típico del usuario (se puede usar promedio anual)
+promedio_mensual = energia_anual / 12
+
+cobertura = (promedio_mensual / consumo) * 100
+
+print("\n===== RESULTADOS =====\n")
+print(df[["Mes","Generacion_mensual"]])
+
+print("\nEnergía solar mensual promedio generada:", round(promedio_mensual, 2), "kWh")
+print("Consumo mensual ingresado:", consumo, "kWh")
+print("Cobertura solar estimada:", round(cobertura, 1), "%")
+
+#---------------------------------------------
+# 4) CONCLUSIÓN AUTOMÁTICA
+#---------------------------------------------
+
+print("\n===== CONCLUSIÓN =====")
+
+if cobertura >= 60:
+    print("La instalación ES conveniente: cubre gran parte de tu consumo.")
+elif cobertura >= 10:
+    print("La instalación podría ser conveniente, pero depende de tus objetivos.")
+else:
+    print("La instalación NO es conveniente: la generación es muy baja para tu consumo.")
+
+print("\n==============================================================")
+import matplotlib.pyplot as plt
+
+# Gráfico 1: Generación mensual
+plt.figure(figsize=(10,5))
+plt.plot(df["Mes"], df["Generacion_mensual"], marker='o')
+plt.title("Generación Solar Mensual Estimada")
+plt.xlabel("Mes")
+plt.ylabel("Energía generada (kWh)")
+plt.grid(True)
+plt.tight_layout()
+plt.show()
+
+# Gráfico 2: GTI diario mensual
+plt.figure(figsize=(10,5))
+plt.bar(df["Mes"], df["GTI_diario"])
+plt.title("Irradiación Global en Plano Inclinado (GTI)")
+plt.xlabel("Mes")
+plt.ylabel("kWh/m²/día")
+plt.grid(axis='y')
+plt.tight_layout()
+plt.show()
+
